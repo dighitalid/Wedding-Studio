@@ -384,7 +384,7 @@ function undoRmBg(){const els=selEls().filter(e=>e.t==='img'&&e.orig);
   if(!els.length)return toast('Tidak ada foto yang sudah dihapus latarnya');
   els.forEach(e=>{e.ref=e.orig;delete e.orig;delete e.rt});changed();renderPanel();toast('Foto asli dikembalikan')}
 
-function docRefs(D){const r=new Set();D.sections.forEach(s=>{if(s.bg&&s.bg.ref)r.add(s.bg.ref);s.els.forEach(e=>e.ref&&r.add(e.ref))});return[...r]}
+function docRefs(D){const r=new Set();D.sections.forEach(s=>{if(s.bg&&s.bg.ref)r.add(s.bg.ref);s.els.forEach(e=>e.ref&&r.add(e.ref))});if(D.music&&D.music.ref)r.add(D.music.ref);return[...r]}
 async function loadImgs(D){await Promise.all(docRefs(D).filter(r=>!IMG[r]).map(async r=>{const d=await dbGet('i',r);if(d)IMG[r]=d}))}
 /* ---- ornamen ---- */
 const ORN={
@@ -487,7 +487,11 @@ function RT(root,cfg){
   if(!cfg.anim||!('IntersectionObserver' in window))pres.forEach(n=>n.classList.remove('pre'));
   else{const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.remove('pre');en.target.classList.add('in');io.unobserve(en.target)}}),{root:cfg.scroller||null,threshold:.12});pres.forEach(n=>io.observe(n))}
   if(root.__rt)return;root.__rt=1;
-  const runOpen=tg=>{const sc=tg.closest('.sec');if(!sc||root.__opening)return;const nx=sc.nextElementSibling;
+  const bgm=document.getElementById('bgm'),bgt=document.getElementById('bgmt');
+  if(bgm)bgm.volume=Math.min(1,Math.max(0,cfg.mv||.6));
+  const musicOn=()=>{if(bgm&&bgm.paused)bgm.play().then(()=>{if(bgt)bgt.classList.remove('off')}).catch(()=>{})};
+  if(bgt&&bgm)bgt.addEventListener('click',()=>{if(bgm.paused){bgm.play().catch(()=>{});bgt.classList.remove('off')}else{bgm.pause();bgt.classList.add('off')}});
+  const runOpen=tg=>{const sc=tg.closest('.sec');if(!sc||root.__opening)return;musicOn();const nx=sc.nextElementSibling;
     const go=()=>{if(nx)nx.scrollIntoView({behavior:'auto',block:'start'})};
     const oa=sc.dataset.oa||'fade',od=Math.max(100,+sc.dataset.od||1200);
     const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -717,13 +721,13 @@ function trigProps(e){const k=e.tg||'button';
   (k==='button'||k==='icon'?rw('Sudut bulat',rng('k','rd',e.rd??28,0,60,1))+rw('Bayangan',`<input type="checkbox" data-k="sh"${e.sh?' checked':''}>`):'')+
   `<div class="note">Atur posisi &amp; ukuran di bawah. Animasi pembukaan ada di pengaturan cover.</div>`+
   (sec().type==='cover'?openCfgHtml():`<div class="note">Trigger ini berada di canvas non-cover. Pindahkan ke cover agar berfungsi sebagai pembuka.</div>`)}
-function openCfgHtml(){const s=sec();if(s.type!=='cover')return '';const oa=s.oa||'fade',od=s.od||1200;
+function openCfgHtml(){const s=sec();if(s.type!=='cover')return musicHtml();const oa=s.oa||'fade',od=s.od||1200;
   return `<h5>Animasi buka undangan</h5><div class="chips">${OPEN_ANIMS.map(([v,n])=>`<button class="chip${oa===v?' on':''}" data-a="setsk" data-k="oa" data-v="${v}">${n}</button>`).join('')}</div>`+
   rw('Durasi (ms)',rng('sk','od',od,100,3000,50))+
   `<div class="chips"><button class="btn sm" data-a="playopen">▶ Coba animasi</button></div>`+
-  `<div class="note">Pengunjung mengetuk trigger di cover → animasi berjalan → masuk ke halaman pertama. Coba di sini sebelum menyimpan.</div>`}
+  `<div class="note">Pengunjung mengetuk trigger di cover → animasi berjalan → masuk ke halaman pertama. Coba di sini sebelum menyimpan.</div>`+musicHtml()}
 function imgScale(e){const z=e.zm||1;return `${e.fx?-z:z},${e.fy?-z:z}`}
-function playOpen(){const s=sec();if(s.type!=='cover'||ST.act!==0)return toast('Pilih canvas cover untuk mencoba animasi');
+function playOpen(){if(ST.D.music&&IMG[ST.D.music.ref]){if(window.__aud)window.__aud.pause();const a=new Audio(IMG[ST.D.music.ref]);a.volume=ST.D.music.vol||.6;a.loop=ST.D.music.loop!==false;a.play().catch(()=>{});window.__aud=a}const s=sec();if(s.type!=='cover'||ST.act!==0)return toast('Pilih canvas cover untuk mencoba animasi');
   const dom=$('#cv .sec');if(!dom)return;const oa=s.oa||'fade',od=s.od||1200;
   if(oa==='instant')return toast('Instant: langsung pindah tanpa animasi');
   dom.style.setProperty('--od',od+'ms');dom.classList.remove('op-'+oa);void dom.offsetWidth;dom.classList.add('op-'+oa);
@@ -828,6 +832,26 @@ async function rmAreaApply(d){$$('#rmbox').forEach(b=>b.remove());ST.rmArea=null
     const nref='i'+uid();IMG[nref]=url;await dbPut('i',nref,url);
     if(!e.orig)e.orig=e.ref;e.ref=nref;changed();renderPanel();toast('Latar di area dihapus ✓')
   }catch(err){renderPanel();toast('Gagal: '+(err.message||err))}}
+/* ==== Musik latar: dipilih dari penyimpanan perangkat, diputar setelah undangan dibuka ==== */
+const MUSIC_CSS=`#bgmt{position:fixed;right:14px;bottom:14px;z-index:9999;width:44px;height:44px;border-radius:50%;border:0;background:#000b;color:#ffd98a;font-size:20px;cursor:pointer;box-shadow:0 4px 14px #0006;-webkit-tap-highlight-color:transparent}#bgmt.off{opacity:.45}`;
+function musicHtml(){const m=ST.D.music;
+  return `<h5>Musik latar</h5>`+(m?
+    rw('File',`<span class="note" style="margin:0">${esc(m.name)}</span>`)+
+    rw('Volume',chips([['30','30%'],['60','60%'],['100','100%']],String(Math.round((m.vol||.6)*100)),'musvol','v'))+
+    rw('Ulangi',`<div class="chips"><button class="chip${m.loop!==false?' on':''}" data-a="musloop">${m.loop!==false?'Ya, ulangi':'Tidak'}</button></div>`)+
+    `<div class="chips"><button class="btn sm" data-a="musadd">Ganti musik</button><button class="btn sm" data-a="musdel">Hapus musik</button></div>`
+    :`<div class="chips"><button class="btn sm" data-a="musadd">🎵 Pilih musik dari penyimpanan</button></div>`)+
+    `<div class="note">Musik mulai diputar saat pengunjung membuka undangan (klik trigger). Ukuran file ekspor bertambah sesuai ukuran musik.</div>`}
+document.body.insertAdjacentHTML('beforeend','<input type="file" id="fm" accept="audio/*" tabindex="-1" aria-hidden="true" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0">');
+$('#fm').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>25*1024*1024)return toast('Musik terlalu besar (maks 25 MB)');
+  toast('Memuat musik…');
+  try{const d=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error('gagal membaca file'));r.readAsDataURL(f)});
+    const ref='m'+uid();IMG[ref]=d;await dbPut('i',ref,d);
+    const old=ST.D.music;
+    ST.D.music={ref,name:f.name,vol:(old&&old.vol)||.6,loop:old?old.loop!==false:true};
+    changed(true);renderPanel();toast('Musik ditambahkan ✓')}
+  catch(err){toast('Gagal memuat musik: '+(err.message||err))}});
 function grpBox(els){$$('#cv .grp').forEach(g=>g.remove());const bb=grpBounds(els),g=document.createElement('div');g.className='grp';g.style.cssText=`left:${U(bb.x)};top:${U(bb.y)};width:${U(bb.w)};height:${U(bb.h)}`;g.innerHTML=['nw','n','ne','e','se','s','sw','w'].map(p=>`<i class="hd ${p}" data-h="${p}" data-g="1"></i>`).join('');$('#cv').appendChild(g)}
 function grpMove(p){const d=drag,dx=p.x-d.p0.x,dy=p.y-d.p0.y,b=d.bb,sx=d.h.includes('e')?1:d.h.includes('w')?-1:0,sy=d.h.includes('s')?1:d.h.includes('n')?-1:0;
   const fx=(b.w+sx*dx)/b.w,fy=(b.h+sy*dy)/b.h;let f=sx&&sy?(fx+fy)/2:sx?fx:fy;f=Math.max(.05,f);
@@ -964,7 +988,8 @@ $('#panel').addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');
   case'sec':if(ev.target.closest('button[data-a]:not(.sl)')&&ev.target.closest('button[data-a]')!==b)return;setAct(i);break;
   case'secup':moveSection(i,-1);break;case'secdn':moveSection(i,1);break;case'secdup':dupSection(i);break;case'secdel':delSection(i);break;case'secadd':addSection(v);break;
   case'addtext':{const P={h:{s:'Judul Anda',fam:'@fs',fz:44,fw:400,col:'@primary'},s:{s:'Subjudul',fam:'@fd',fz:22,fw:600},p:{s:'Tulis paragraf Anda di sini. Klik dua kali untuk mengedit langsung.',fam:'@fb',fz:13,lh:1.6,w:300},l:{s:'LABEL KECIL',fam:'@fb',fz:11,ls:.3,up:1}};addEl(T('',vy(),P[v]));break}
-  case'addimg':chooseFile('add');break;case'repimg':chooseFile('rep');break;case'rmbg':removeBgSel(Number(b.dataset.v)||40);break;case'rmbgundo':undoRmBg();break;case'rmarea':{if(ST.rmArea){ST.rmArea=null;renderPanel();break}const sl=selEls();if(!sl.length||sl[0].t!=='img'){toast('Pilih foto dulu');break}ST.rmArea=sl[0].id;toast('Seret kotak di area latar yang ingin dihapus');renderPanel();break}case'autoanim':autoAnimateSel();break;case'unanim':undoAutoAnim();break;case'bgimg':chooseFile('bg');break;
+  case'addimg':chooseFile('add');break;case'repimg':chooseFile('rep');break;case'rmbg':removeBgSel(Number(b.dataset.v)||40);break;case'rmbgundo':undoRmBg();break;case'musadd':$('#fm').click();break;case'musdel':ST.D.music=null;changed(true);renderPanel();break;case'musloop':if(ST.D.music){ST.D.music.loop=ST.D.music.loop===false;changed(true);renderPanel()}break;case'musvol':if(ST.D.music){ST.D.music.vol=Number(b.dataset.v)/100;changed(true);renderPanel()}break;
+    case'rmarea':{if(ST.rmArea){ST.rmArea=null;renderPanel();break}const sl=selEls();if(!sl.length||sl[0].t!=='img'){toast('Pilih foto dulu');break}ST.rmArea=sl[0].id;toast('Seret kotak di area latar yang ingin dihapus');renderPanel();break}case'autoanim':autoAnimateSel();break;case'unanim':undoAutoAnim();break;case'bgimg':chooseFile('bg');break;
   case'addshape':addEl({t:'shape',k:v,x:195,y:vy(),w:v==='rect'?260:120,h:v==='rect'?120:120,fill:'@accent',stroke:'@primary',sw:0,rx:0,...EB});break;
   case'addorn':{const o=ORN[v],d=o.d||[o.vb[0],o.vb[1]],f=Math.min(1,340/d[0]);addEl({t:'orn',k:v,x:195,y:vy(),w:Math.round(d[0]*f),h:Math.round(d[1]*f),a:'@primary',b:'@accent',...EB});break}
   case'addwd':{const w=WD.find(x=>x[0]===v);addEl(WG(v,vy(),w[3]));break}
@@ -1016,10 +1041,10 @@ function openPicker(btn,at,p){closePicker();const c=hex2hsva(curCol(at,p));const
   PK={el,out:e=>{if(!el.contains(e.target))closePicker()},key:e=>{if(e.key==='Escape'||e.key==='Enter'){e.stopPropagation();closePicker()}}};
   setTimeout(()=>{document.addEventListener('pointerdown',PK.out,true);document.addEventListener('keydown',PK.key,true)},0)}
 /* ====== ekspor website ====== */
-function buildHTML(D){RD=D;const secs=D.sections.map(s=>secHTML(s,'view')).join('');
+function buildHTML(D){RD=D;const mu=D.music&&D.music.ref&&IMG[D.music.ref];const mtag=mu?`<audio id="bgm" preload="auto"${D.music.loop!==false?' loop':''} src="${mu}"></audio><button type="button" id="bgmt" aria-label="Putar atau jeda musik">♪</button>`:'';const secs=D.sections.map(s=>secHTML(s,'view')).join('');
   const fonts=[D.fonts.fd,D.fonts.fs,D.fonts.fb];D.sections.forEach(s=>s.els.forEach(e=>{if(e.fam&&e.fam[0]!=='@')fonts.push(e.fam)}));
-  const cfg=JSON.stringify({id:D.id,wa:D.data.wa,anim:true}).replace(/</g,'\\u003c');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main><script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
+  const cfg=JSON.stringify({id:D.id,wa:D.data.wa,anim:true,mv:(D.music&&D.music.vol)||.6}).replace(/</g,'\\u003c');
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}${OPEN_CSS}${MUSIC_CSS}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main>${mtag}<script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
 async function saveFile(name,html){
   try{const c=window.claude&&await window.claude.use('downloads');if(c){await c.save({filename:name,data:new Blob([html],{type:'text/html'})});toast('Berkas disimpan');return}}catch(e){}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Mengunduh…')}catch(e){toast('Unduhan gagal. Gunakan "Salin kode HTML".')}}
