@@ -469,7 +469,7 @@ function bgCss(bg){if(!bg||bg.k==='none')return '';
   if(bg.k==='solid')return `background:${Cc(bg.c1)};`;
   if(bg.k==='grad')return `background:linear-gradient(${+bg.ang||0}deg,${Cc(bg.c1)},${Cc(bg.c2)});`;
   if(bg.k==='img'&&IMG[bg.ref]){const o=clamp(+bg.ov||0,0,90)/100;return `background:${o?`linear-gradient(rgba(0,0,0,${o}),rgba(0,0,0,${o})),`:''}url('${IMG[bg.ref]}') center/cover;`}return ''}
-const secHTML=(s,m)=>`<section class="sec" data-sid="${s.id}"${s.type==='cover'?` data-oa="${s.oa||'fade'}" data-od="${s.od||1200}"`:''}${s.type==='galeri'?` data-g3d="${s.g3d||'tilt'}" data-gs="${s.gs??50}"`:''} style="height:${U(s.H)};${bgCss(s.bg)}"><div class="els">${s.els.map(e=>elHTML(e,m)).join('')}</div></section>`;
+const secHTML=(s,m)=>`<section class="sec" data-sid="${s.id}"${s.type==='cover'?` data-oa="${s.oa||'fade'}" data-od="${s.od||1200}"`:''}${s.type==='galeri'?` data-g3d="${s.g3d||'tilt'}" data-gs="${s.gs??50}"`:''}${s.sa&&s.sa!=='none'?` data-sa="${s.sa}" data-ss="${s.ss??50}"`:''} style="height:${U(s.H)};${bgCss(s.bg)}"><div class="els">${s.els.map(e=>elHTML(e,m)).join('')}</div></section>`;
 /* ====== runtime website (juga dipakai di pratinjau). Harus mandiri: dikirim apa adanya ke file ekspor ====== */
 function RT(root,cfg){
   root.__cfg=cfg;
@@ -487,14 +487,23 @@ function RT(root,cfg){
   if(!cfg.anim||!('IntersectionObserver' in window))pres.forEach(n=>n.classList.remove('pre'));
   else{const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.remove('pre');en.target.classList.add('in');io.unobserve(en.target)}}),{root:cfg.scroller||null,threshold:.12});pres.forEach(n=>io.observe(n))}
   if(root.__rt)return;root.__rt=1;
-  const g3dSet=(sc,p)=>{sc.style.setProperty('--p',p.toFixed(3));sc.style.setProperty('--k',((+sc.dataset.gs||50)/50).toFixed(2));
+  const g3dSet=(sc,p)=>{sc.style.setProperty('--p',p.toFixed(3));sc.style.setProperty('--k',((+(sc.dataset.gs||sc.dataset.ss)||50)/50).toFixed(2));
     const els=Array.from(sc.querySelectorAll('.el-g')),n=els.length;
     els.forEach((g,i)=>{const d=i-p*(n-1);g.style.setProperty('--i',i);g.style.setProperty('--m',(i-(n-1)/2).toFixed(3));g.style.setProperty('--d',d.toFixed(3));g.style.setProperty('--ad',Math.abs(d).toFixed(3))})};
   const g3dUpd=()=>{if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;const vh=window.innerHeight||1;
-    Q('.sec[data-g3d]').forEach(sc=>{if(sc.dataset.g3d==='none')return;const r=sc.getBoundingClientRect();g3dSet(sc,Math.min(1,Math.max(0,(vh-r.top)/(vh+r.height))))})};
+    Q('.sec[data-g3d],.sec[data-sa]').forEach(sc=>{if(sc.dataset.g3d==='none'||sc.dataset.sa==='none')return;const r=sc.getBoundingClientRect();g3dSet(sc,Math.min(1,Math.max(0,(vh-r.top)/(vh+r.height))))})};
   let g3dRaf=0;document.addEventListener('scroll',()=>{if(g3dRaf)return;g3dRaf=requestAnimationFrame(()=>{g3dRaf=0;g3dUpd()})},{capture:true,passive:true});
   root.addEventListener('pointermove',ev=>{const sc=ev.target.closest&&ev.target.closest('.sec[data-g3d]');if(!sc)return;const r=sc.getBoundingClientRect();if(r.width)sc.style.setProperty('--mx',((ev.clientX-r.left)/r.width-.5)*2+'')});
   g3dUpd();
+  Q('.sec[data-sa] .el-g').forEach((g,i)=>g.style.setProperty('--sg',i%2?-1:1));
+  const saOn=cfg.anim&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const splitW=sc=>sc.querySelectorAll('.tx').forEach(t=>{if(t.dataset.split)return;t.dataset.split=1;let wi=0;
+    const walk=n=>Array.from(n.childNodes).forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();
+      c.textContent.split(/(\s+)/).forEach(part=>{if(!part)return;if(/^\s+$/.test(part))f.appendChild(document.createTextNode(part));else{const sp=document.createElement('span');sp.className='w';sp.style.setProperty('--wi',wi++);sp.textContent=part;f.appendChild(sp)}});c.replaceWith(f)}else walk(c)});
+    walk(t)});
+  const saSecs=Q('.sec[data-sa]').filter(sc=>sc.dataset.sa!=='none'&&sc.dataset.sa!=='parallax'&&sc.dataset.sa!=='scrollfade');
+  saSecs.forEach(sc=>{if(sc.dataset.sa==='words')splitW(sc);if(!saOn)sc.classList.add('in')});
+  if(saOn&&'IntersectionObserver' in window){const obs=new IntersectionObserver(es=>es.forEach(en=>en.target.classList.toggle('in',en.isIntersecting)),{threshold:.2});saSecs.forEach(sc=>obs.observe(sc))}
   const bgm=document.getElementById('bgm'),bgt=document.getElementById('bgmt');
   if(bgm)bgm.volume=Math.min(1,Math.max(0,cfg.mv||.6));
   const musicOn=()=>{if(bgm&&bgm.paused)bgm.play().then(()=>{if(bgt)bgt.classList.remove('off')}).catch(()=>{})};
@@ -902,6 +911,30 @@ function galleryHtml(){const s=sec();if(s.type!=='galeri')return '';
   return `<h5>Galeri 3D</h5><div class="chips">${G.map(([v,n])=>`<button class="chip${(s.g3d||'tilt')===v?' on':''}" data-a="setsk" data-k="g3d" data-v="${v}">${n}</button>`).join('')}</div>`+
     rw('Intensitas',rng('sk','gs',s.gs??50,0,100,5))+rw('Posisi (preview)',rng('sk','gp',s.gp??50,0,100,1))+
     `<div class="note">Efek 3D aktif saat pengunjung menggulir halaman. Di editor, geser "Posisi" untuk melihat perubahannya. Tambahkan foto lewat menu Tambah → Foto.</div>`}
+/* ==== Animasi scroll per canvas: muncul, zoom, blur, teks per kata, parallax, pudar ==== */
+// berlaku di pratinjau dan ekspor (.inv bukan mode edit), editor tetap menampilkan posisi akhir
+const SA_CSS=`.inv:not(.edit) .sec[data-sa] .el-g{transition:translate .9s cubic-bezier(.2,.7,.2,1),scale .9s cubic-bezier(.2,.7,.2,1),opacity .9s,filter .9s;transition-delay:calc(var(--i,0) * 110ms)}
+.inv:not(.edit) .sec[data-sa=fadeup] .el-g{opacity:0;translate:0 60px}
+.inv:not(.edit) .sec[data-sa=fadeup].in .el-g{opacity:1;translate:0 0}
+.inv:not(.edit) .sec[data-sa=zoom] .el-g{opacity:0;scale:.6}
+.inv:not(.edit) .sec[data-sa=zoom].in .el-g{opacity:1;scale:1}
+.inv:not(.edit) .sec[data-sa=slide] .el-g{opacity:0;translate:calc(var(--sg,1) * -120px) 0}
+.inv:not(.edit) .sec[data-sa=slide].in .el-g{opacity:1;translate:0 0}
+.inv:not(.edit) .sec[data-sa=blur] .el-g{opacity:0;filter:blur(14px)}
+.inv:not(.edit) .sec[data-sa=blur].in .el-g{opacity:1;filter:blur(0)}
+.inv:not(.edit) .sec[data-sa=words] .el:not(.el-text) .el-g{opacity:0;translate:0 40px}
+.inv:not(.edit) .sec[data-sa=words].in .el:not(.el-text) .el-g{opacity:1;translate:0 0}
+.inv:not(.edit) .sec[data-sa=words] .w{display:inline-block;opacity:0;translate:0 .5em;transition:opacity .6s,translate .6s;transition-delay:calc(var(--wi,0) * 70ms)}
+.inv:not(.edit) .sec[data-sa=words].in .w{opacity:1;translate:0 0}
+.inv:not(.edit) .sec[data-sa=parallax] .el-g,.inv:not(.edit) .sec[data-sa=scrollfade] .el-g{transition:none;transition-delay:0s}
+.inv:not(.edit) .sec[data-sa=parallax] .el-g{translate:0 calc((var(--p,.5) - .5) * (var(--i,0) * 22px - 30px) * var(--k,1))}
+.inv:not(.edit) .sec[data-sa=scrollfade] .el-g{opacity:clamp(0,calc((var(--p,0) - .15) * 2.6),1)}`;
+document.head.insertAdjacentHTML('beforeend','<style id="sacss">'+SA_CSS+'</style>');
+function scrollAnimHtml(){const s=sec();
+  const S=[['none','Tanpa animasi'],['fadeup','Muncul dari bawah'],['zoom','Zoom masuk'],['slide','Geser bergantian'],['blur','Blur ke tajam'],['words','Teks bermunculan per kata'],['parallax','Parallax'],['scrollfade','Pudar mengikuti scroll']];
+  return `<h5>Animasi scroll</h5><div class="chips">${S.map(([v,n])=>`<button class="chip${(s.sa||'none')===v?' on':''}" data-a="setsk" data-k="sa" data-v="${v}">${n}</button>`).join('')}</div>`+
+    rw('Intensitas',rng('sk','ss',s.ss??50,0,100,5))+
+    `<div class="note">Efek ini terlihat di <b>pratinjau</b> (panel kanan) saat digulir dan di hasil ekspor. Canvas di editor menampilkan posisi akhir.</div>`}
 function grpBox(els){$$('#cv .grp').forEach(g=>g.remove());const bb=grpBounds(els),g=document.createElement('div');g.className='grp';g.style.cssText=`left:${U(bb.x)};top:${U(bb.y)};width:${U(bb.w)};height:${U(bb.h)}`;g.innerHTML=['nw','n','ne','e','se','s','sw','w'].map(p=>`<i class="hd ${p}" data-h="${p}" data-g="1"></i>`).join('');$('#cv').appendChild(g)}
 function grpMove(p){const d=drag,dx=p.x-d.p0.x,dy=p.y-d.p0.y,b=d.bb,sx=d.h.includes('e')?1:d.h.includes('w')?-1:0,sy=d.h.includes('s')?1:d.h.includes('n')?-1:0;
   const fx=(b.w+sx*dx)/b.w,fy=(b.h+sy*dy)/b.h;let f=sx&&sy?(fx+fy)/2:sx?fx:fy;f=Math.max(.05,f);
@@ -996,7 +1029,7 @@ function pTema(){const c=ST.D.colors,f=ST.D.fonts;
   rw('Judul',fpick('tk','fonts.fd',f.fd,FONTS.map(x=>[x,x])))+rw('Tulisan tangan',fpick('tk','fonts.fs',f.fs,FONTS.map(x=>[x,x])))+rw('Isi',fpick('tk','fonts.fb',f.fb,FONTS.map(x=>[x,x])))+`<div class="note">Elemen yang memakai warna/font tema (swatch bulat &amp; "Font tema") ikut berubah otomatis saat tema diganti.</div>`}
 const TL={text:'Teks',img:'Foto',shape:'Bentuk',orn:'Ornamen',wd:'Widget',trig:'Trigger buka'};
 function elLabel(e){return e.t==='text'?(e.s||'').replace(/\n/g,' ').slice(0,22)||'Teks':e.t==='wd'?(WD.find(w=>w[0]===e.k)||[0,'Widget'])[1]:e.t==='orn'?(ORN[e.k]||{n:'Ornamen'}).n:e.t==='img'?'Foto':e.t==='trig'?'Trigger '+({button:'tombol',text:'teks',icon:'ikon',area:'area'}[e.tg]||''):'Bentuk '+e.k}
-function pProp(){const els=selEls();if(!els.length)return `<h4>Properti</h4><div class="note">Klik elemen di kanvas untuk mengubah propertinya. Klik dua kali pada teks untuk mengetik langsung.</div>`+secProps()+openCfgHtml()+galleryHtml()+layersHtml();
+function pProp(){const els=selEls();if(!els.length)return `<h4>Properti</h4><div class="note">Klik elemen di kanvas untuk mengubah propertinya. Klik dua kali pada teks untuk mengetik langsung.</div>`+secProps()+openCfgHtml()+galleryHtml()+scrollAnimHtml()+layersHtml();
   const e=els[0],multi=els.length>1;let h=`<h4>${multi?els.length+' elemen dipilih':TL[e.t]}</h4><div class="chips" style="margin-bottom:10px"><button class="btn sm" data-a="dup">⧉ Duplikat</button><button class="btn sm" data-a="cenx">↔ Tengah H</button><button class="btn sm" data-a="ceny">↕ Tengah V</button><button class="btn sm" data-a="front">⤒</button><button class="btn sm" data-a="back">⤓</button><button class="btn sm dn" data-a="del">Hapus</button></div>`;
   const pt=ST.ptab||'design';h+=`<div class="seg"><button class="${pt==='design'?'on':''}" data-a="ptab" data-v="design">Desain</button><button class="${pt==='anim'?'on':''}" data-a="ptab" data-v="anim">Animasi</button></div>`;
   if(pt==='design'){if(!multi){
@@ -1094,7 +1127,7 @@ function openPicker(btn,at,p){closePicker();const c=hex2hsva(curCol(at,p));const
 function buildHTML(D){RD=D;const mu=D.music&&D.music.ref&&IMG[D.music.ref];const mtag=mu?`<audio id="bgm" preload="auto"${D.music.loop!==false?' loop':''} src="${mu}"></audio><button type="button" id="bgmt" aria-label="Putar atau jeda musik">♪</button>`:'';const secs=D.sections.map(s=>secHTML(s,'view')).join('');
   const fonts=[D.fonts.fd,D.fonts.fs,D.fonts.fb];D.sections.forEach(s=>s.els.forEach(e=>{if(e.fam&&e.fam[0]!=='@')fonts.push(e.fam)}));
   const cfg=JSON.stringify({id:D.id,wa:D.data.wa,anim:true,mv:(D.music&&D.music.vol)||.6}).replace(/</g,'\\u003c');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}${OPEN_CSS}${MUSIC_CSS}${G3D_CSS}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main>${mtag}<script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}${OPEN_CSS}${MUSIC_CSS}${G3D_CSS}${SA_CSS}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main>${mtag}<script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
 async function saveFile(name,html){
   try{const c=window.claude&&await window.claude.use('downloads');if(c){await c.save({filename:name,data:new Blob([html],{type:'text/html'})});toast('Berkas disimpan');return}}catch(e){}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Mengunduh…')}catch(e){toast('Unduhan gagal. Gunakan "Salin kode HTML".')}}
