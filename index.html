@@ -296,7 +296,9 @@ const PAL=[
  {n:'Dusty Rose',c:{bg:'#fbf1f0',surface:'#ffffff',text:'#3a2528',primary:'#b05a66',accent:'#f0c9ce'},f:{fd:'Playfair Display',fs:'Pinyon Script',fb:'Lato'}},
  {n:'Navy Elegan',c:{bg:'#f3f5f9',surface:'#ffffff',text:'#1b2540',primary:'#243b6b',accent:'#b9c6e4'},f:{fd:'Cinzel',fs:'Great Vibes',fb:'Jost'}},
  {n:'Terakota',c:{bg:'#faf0e8',surface:'#ffffff',text:'#3b2a22',primary:'#b05830',accent:'#e8c4a8'},f:{fd:'Young Serif',fs:'Dancing Script',fb:'Quicksand'}},
- {n:'Malam Emas',c:{bg:'#1d1a16',surface:'#2a2620',text:'#f3ead8',primary:'#d6b25e',accent:'#8a6d2f'},f:{fd:'Cormorant Garamond',fs:'Great Vibes',fb:'Jost'}}
+ {n:'Malam Emas',c:{bg:'#1d1a16',surface:'#2a2620',text:'#f3ead8',primary:'#d6b25e',accent:'#8a6d2f'},f:{fd:'Cormorant Garamond',fs:'Great Vibes',fb:'Jost'}},
+ {n:'WhatsApp',vip:1,chat:1,c:{bg:'#0B141A',surface:'#1F2C34',text:'#E9EDEF',primary:'#25D366',accent:'#005C4B'},f:{fd:'Inter',fs:'Pacifico',fb:'Inter'}},
+ {n:'Harta Karun',vip:1,c:{bg:'#f6eedb',surface:'#fffaf0',text:'#2e2212',primary:'#9a6b16',accent:'#d9b65a'},f:{fd:'Cinzel',fs:'Great Vibes',fb:'Lato'}}
 ];
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 function fmtDate(s){if(!s)return '';const d=new Date(s+'T00:00:00');return isNaN(d)?s:`${HARI[d.getDay()]}, ${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`}
@@ -473,6 +475,7 @@ const secHTML=(s,m)=>s.type==='video'?vsecHTML(s,m):`<section class="sec" data-s
 /* ====== runtime website (juga dipakai di pratinjau). Harus mandiri: dikirim apa adanya ke file ekspor ====== */
 function RT(root,cfg){
   root.__cfg=cfg;
+  root.addEventListener('click',e=>{let x=e.target;while(x&&x!==root){if(/^\s*Buka Undangan\s*$/i.test(x.textContent||'')){document.documentElement.classList.remove('gated');break}x=x.parentElement}});
   const Q=(s)=>Array.from(root.querySelectorAll(s));
   const K=n=>'dgu_'+n+'_'+root.__cfg.id;
   const ld=n=>{try{return JSON.parse(localStorage.getItem(K(n))||'[]')}catch(e){return[]}};
@@ -619,7 +622,7 @@ function newDoc(o){const p=PAL[o.pal||0];
     events:[{id:uid(),name:'Akad Nikah',date:o.date,time:'09:00',place:o.place||'Gedung Serbaguna',addr:'Jl. Melati No. 10, Jakarta',map:''},{id:uid(),name:'Resepsi',date:o.date,time:'11:00',place:o.place||'Gedung Serbaguna',addr:'Jl. Melati No. 10, Jakarta',map:''}],
     gifts:[{id:uid(),bank:'Bank BCA',no:'1234567890',name:o.pria+' Pratama'}]},sections:[]};
   if(o.vid){const vs=mkSection('video');vs.vid=o.vid;vs.els.push(T('The Wedding of',560,{fam:'@fb',fz:14,col:'@surface',fw:600,ai:'fade'}),T(o.pria+' & '+o.wanita,600,{fam:'@fs',fz:44,col:'@surface',fw:400,ai:'fade'}),{...TRG('button'),x:195,y:650,label:'Buka Undangan'});vs.vgate=true;D.sections.push(vs)}
-  else if(o.blank)D.sections.push(mkSection('kosong'));else ['cover','mempelai','acara','lokasi','hadiah','rsvp','ucapan','penutup'].forEach(t=>D.sections.push(mkSection(t)));return D}
+  else if(o.blank)D.sections.push(mkSection('kosong'));else ['cover','mempelai','acara','lokasi','hadiah','rsvp','ucapan','penutup'].forEach(t=>D.sections.push(mkSection(t)));if(p.chat)D.chat=true;return D}
 /* ====== state editor ====== */
 const ST={D:null,act:0,sel:[],zoom:1,tab:'canvas',und:[],red:[],last:'',pv:true,anim:false,clip:null,pnlOpen:false};
 const sec=()=>ST.D.sections[ST.act];
@@ -1364,10 +1367,90 @@ function openPicker(btn,at,p){closePicker();const c=hex2hsva(curCol(at,p));const
   PK={el,out:e=>{if(!el.contains(e.target))closePicker()},key:e=>{if(e.key==='Escape'||e.key==='Enter'){e.stopPropagation();closePicker()}}};
   setTimeout(()=>{document.addEventListener('pointerdown',PK.out,true);document.addEventListener('keydown',PK.key,true)},0)}
 /* ====== ekspor website ====== */
-function buildHTML(D){RD=D;const mu=D.music&&D.music.ref&&IMG[D.music.ref];const mtag=mu?`<audio id="bgm" preload="auto"${D.music.loop!==false?' loop':''} src="${mu}"></audio><button type="button" id="bgmt" aria-label="Putar atau jeda musik">♪</button>`:'';const secs=D.sections.map(s=>secHTML(s,'view')).join('');
+/* ====== undangan chat (Custom VIP WhatsApp) — teks & gaya bisa diubah di CHAT_CFG ====== */
+const CHAT_CFG={salam:'Assalamualaikum Warahmatullahi Wabarakatuh.',intro:'Kepada Yth. Bapak/Ibu/Saudara/i, dengan memohon rahmat dan ridho Allah SWT, kami bermaksud mengundang Anda pada hari bahagia kami.',ayat:'"Dan di antara tanda-tanda kekuasaan-Nya ialah Dia menciptakan untukmu isteri-isteri dari jenismu sendiri, supaya kamu cenderung dan merasa tenteram kepadanya..."',ayatRef:'— QS. Ar-Rum: 21',album:'Album perjalanan kami',penutup:'Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir memberikan doa restu.',terima:'Atas kehadiran dan doa restunya, kami haturkan terima kasih.',wassal:'Wassalamualaikum Warahmatullahi Wabarakatuh.'};
+const CHAT_CSS=`*{box-sizing:border-box}html,body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.45 Inter,system-ui,-apple-system,sans-serif}
+.app{max-width:500px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:#0b141a}
+.hid{display:none!important}
+#welcome{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.9)),var(--cover) center/cover,#0b141a;text-align:center}
+#welcome h1{font-size:26px;margin:0 0 4px}#welcome p{margin:0 0 22px;opacity:.7;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+.notif{background:rgba(31,44,52,.95);border-radius:14px;padding:12px;margin:0 0 24px;text-align:left;font-size:13px}
+.btn{display:block;width:100%;border:0;border-radius:999px;background:#25d366;color:#0b141a;font:700 15px inherit;padding:13px;cursor:pointer;font-family:inherit}
+.hd{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#1f2c34;border-bottom:1px solid #222d34;flex:0 0 auto}
+.hd img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#2a3942}
+.hd b{display:block;font-size:15px}.hd small{color:#8696a0;font-size:12px}
+.chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px;background:#0b141a;background-image:radial-gradient(circle at 25% 30%,rgba(255,255,255,.015) 1px,transparent 1px),radial-gradient(circle at 75% 70%,rgba(255,255,255,.015) 1px,transparent 1px);background-size:30px 30px,50px 50px}
+.div{align-self:center;background:#1f2c34cc;color:#8696a0;font-size:11.5px;padding:4px 10px;border-radius:6px;text-transform:uppercase;letter-spacing:.06em;margin:6px 0}
+.rw{display:flex;animation:fi .3s ease-out}
+.bb{max-width:86%;background:#1f2c34;border-radius:0 8px 8px 8px;padding:8px 9px;box-shadow:0 1px .5px rgba(0,0,0,.13);position:relative}
+.bb p{margin:0 0 4px;white-space:pre-line}.bb .lbl{font-size:12px;color:#8696a0;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.mt{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:10.5px;color:#8696a0;margin-top:3px}.mt i{color:#53bdeb;font-style:normal}
+.bb img{display:block;width:100%;border-radius:6px;object-fit:cover;max-height:360px}
+.alb{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-radius:6px;overflow:hidden}.alb img{aspect-ratio:1;max-height:none}
+.card{background:#0b141a80;border:1px solid #222d34;border-radius:10px;padding:10px;margin:0 0 8px}
+.card h4{margin:0 0 4px;font-size:15px}.card small{color:#8696a0}
+.cta{display:block;width:100%;margin-top:8px;border:0;border-radius:8px;background:#25d366;color:#0b141a;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;font-size:14px}
+.tp{display:flex;gap:4px;padding:10px 12px}.tp span{width:7px;height:7px;border-radius:50%;background:#8696a0;animation:bn 1.4s infinite}.tp span:nth-child(2){animation-delay:.2s}.tp span:nth-child(3){animation-delay:.4s}
+@keyframes bn{0%,60%,100%{opacity:.4;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bar{background:#1f2c34;padding:8px 10px;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.bar button{flex:1;text-align:left;background:#2a3942;border:0;border-radius:999px;padding:10px 14px;color:#8696a0;font:inherit;cursor:pointer}
+.bar .ic{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:#25d366;color:#0b141a;font-weight:700;border:0;cursor:pointer}
+.sheet{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.7)}.sheet.on{display:flex}
+.sheet .box{width:100%;max-width:500px;max-height:85vh;overflow:auto;background:#0b141a;border-top:1px solid #222d34;border-radius:16px 16px 0 0;padding:16px}
+.sheet h3{margin:0 0 12px;font-size:17px;display:flex;justify-content:space-between;align-items:center}.sheet h3 button{background:none;border:0;color:#e9edef;font-size:20px;cursor:pointer}
+.fld{display:block;width:100%;margin:0 0 10px;background:#2a3942;border:0;border-radius:9px;padding:11px 13px;color:#e9edef;font:inherit;font-size:16px}
+.fld label{display:block;font-size:12.5px;color:#8696a0;margin:0 0 4px}
+.foot{text-align:center;color:#8696a0;font-size:11px;padding:10px 12px 14px;background:#0b141a}.foot b{color:#2a6fb0}`;
+function chatRT(CFG){
+  const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],chat=$('#chat');
+  let started=false;
+  const show=id=>{const s=document.getElementById(id);if(s)s.classList.add('on')},hide=id=>{const s=document.getElementById(id);if(s)s.classList.remove('on')};
+  function run(){const items=$$('.rw[data-d]');let i=0;const step=()=>{if(i>=items.length)return;const el=items[i++];const ty=document.createElement('div');ty.className='rw';ty.innerHTML='<div class="bb tp"><span></span><span></span><span></span></div>';el.parentNode.insertBefore(ty,el);chat.scrollTop=chat.scrollHeight;setTimeout(()=>{ty.remove();el.classList.remove('hid');chat.scrollTop=chat.scrollHeight;setTimeout(step,250)},+el.dataset.d)};step()}
+  $('#go').onclick=()=>{$('#welcome').classList.add('hid');if(!started){started=true;run()}const a=$('#bgm');if(a)a.play().catch(()=>{})};
+  const bt=$('#bgmt');if(bt)bt.onclick=()=>{const a=$('#bgm');if(a.paused)a.play().catch(()=>{});else a.pause()};
+  document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)show(o.dataset.open);const c=e.target.closest('[data-close]');if(c)hide(c.dataset.close)});
+  $('#rsvp').onsubmit=e=>{e.preventDefault();const f=e.target,name=f.nama.value.trim(),att=f.att.value,pax=f.pax.value||'1',note=f.note.value.trim();if(!name){alert('Isi nama Anda dulu ya');return}if(!CFG.wa){alert('Nomor WhatsApp belum diisi');return}
+    const msg='Kepada Yth. '+CFG.pria+' & '+CFG.wanita+'\nNama: '+name+'\nKehadiran: '+att+(att==='Hadir'?'\nJumlah: '+pax:'')+(note?'\nDoa & ucapan: '+note:'');
+    window.open('https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(msg),'_blank');hide('rsvp-sheet')};
+}
+function buildChatHTML(D){
+  const d=D.data,T=CHAT_CFG,ph=[];D.sections.forEach(s=>s.els.forEach(e=>{if(e.t==='img'&&e.ref&&IMG[e.ref])ph.push(IMG[e.ref])}));
+  const mu=D.music&&D.music.ref&&IMG[D.music.ref],cov=ph[0]||'';let k=0;
+  const tm=()=>{k++;return '10:'+String(20+k).padStart(2,'0')};
+  const bub=(inner,dl=1000)=>`<div class="rw hid" data-d="${dl}"><div class="bb">${inner}<div class="mt"><span>${tm()}</span><i>✓✓</i></div></div></div>`;
+  const ev=d.events.map(v=>`<div class="card"><h4>${esc(v.name)}</h4><small>${esc(fmtDate(v.date))}${v.time?' · '+esc(v.time)+' WIB':''}</small><p style="margin:6px 0 0">${esc(v.place)}${v.addr?'<br>'+esc(v.addr):''}</p>${v.map?`<a class="cta" style="display:block;text-align:center;text-decoration:none" href="${esc(v.map)}" target="_blank" rel="noopener">Buka lokasi</a>`:''}</div>`).join('');
+  const gifts=d.gifts.map(g=>`<div class="card"><h4>${esc(g.bank)}</h4><p style="margin:0;font-size:17px;letter-spacing:.05em">${esc(g.no)}</p><small>a.n. ${esc(g.name)}</small></div>`).join('');
+  const album=ph.length?`<div class="rw hid" data-d="1100"><div class="bb" style="padding:6px"><p class="lbl" style="padding:4px 4px 6px">${T.album}</p><div class="alb">${ph.slice(0,8).map(p=>`<img src="${p}" alt="">`).join('')}</div><div class="mt"><span>${tm()}</span><i>✓✓</i></div></div></div>`:'';
+  const cover_img=cov?`<img src="${cov}" alt="">`:'';
+  const wa=(d.wa||'').replace(/\D/g,'').replace(/^0/,'62');
+  const cfg=JSON.stringify({pria:d.pria,wanita:d.wanita,wa}).replace(/</g,'\\u003c');
+  const body=[
+    `<div class="div">Hari ini</div>`,
+    bub(`<p>${esc(T.salam)}</p><p>${esc(T.intro)}</p>`,900),
+    bub(`<p><i>${esc(T.ayat)}</i></p><p class="lbl" style="text-transform:none;letter-spacing:0">${esc(T.ayatRef)}</p>`,1200),
+    album,
+    bub(`<p class="lbl">Pengantin</p><div class="card"><h4>${esc(d.pria)}</h4><small>${esc(d.ortuPria)}</small></div><div class="card"><h4>${esc(d.wanita)}</h4><small>${esc(d.ortuWanita)}</small></div>`,1000),
+    bub(`<p class="lbl">Detail acara</p>${ev}`,1300),
+    mu?`<div class="rw hid" data-d="800"><div class="bb" style="display:flex;gap:10px;align-items:center;padding:10px"><audio id="bgm" loop src="${mu}"></audio><button id="bgmt" class="cta" style="width:auto;margin:0;padding:8px 14px">♪ Putar musik</button></div></div>`:'',
+    bub(`<p>${esc(T.penutup)}</p><p>${esc(T.terima)}<br><span style="opacity:.7">${esc(T.wassal)}</span></p><p><b>— ${esc(d.pria)} &amp; ${esc(d.wanita)}</b></p>`,1300),
+  ].join('');
+  const hadiah=`<div class="rw hid" data-d="1200"><div class="bb"><p>Bagi yang berkenan menyampaikan tanda kasih, kami sediakan beberapa pilihan berikut.</p><button class="cta" data-open="gift-sheet">Kirim Hadiah</button><div class="mt"><span>${tm()}</span><i>✓✓</i></div></div></div>`;
+  const rsvpCta=`<div class="rw hid" data-d="1000"><div class="bb"><p>Mohon berkenan mengkonfirmasi kehadiran agar kami dapat menyiapkan tempat untuk Anda.</p><button class="cta" data-open="rsvp-sheet">Konfirmasi Kehadiran</button><div class="mt"><span>${tm()}</span><i>✓✓</i></div></div></div>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="stylesheet" href="${fontHref([D.fonts.fb])}"><style>:root{--cover:url('${cov}')}${CHAT_CSS}</style></head><body><div class="app">
+<div id="welcome" style="--cover:url('${cov}')"><div><h1>${esc(d.pria)} &amp; ${esc(d.wanita)}</h1><p>Wedding Invitation</p><div class="notif"><b>${esc(d.pria)} &amp; ${esc(d.wanita)}</b><br>Kepada Yth. <b>Tamu Undangan</b>, perkenankan kami menyampaikan undangan pernikahan…</div><button id="go" class="btn">Buka Chat</button><p style="margin:12px 0 0;font-size:11px;text-transform:none;letter-spacing:0;opacity:.5">Tap untuk membuka chat &amp; putar musik</p></div></div>
+<header class="hd">${cover_img||'<img alt="">'}<div><b>${esc(d.pria)} &amp; ${esc(d.wanita)} 💍</b><small>online · Save the Date</small></div></header>
+<div id="chat" class="chat">${body}${hadiah}${rsvpCta}</div>
+<div class="bar"><button data-open="rsvp-sheet">Tulis konfirmasi &amp; doa kamu...</button><button class="ic" data-open="rsvp-sheet" aria-label="RSVP">✓</button></div>
+<div class="foot">Dibuat dengan <b>DiGhital</b> CreativeHub</div>
+<div id="gift-sheet" class="sheet"><div class="box"><h3>Kirim Hadiah <button data-close="gift-sheet">×</button></h3>${gifts||'<p>Informasi rekening belum tersedia</p>'}</div></div>
+<div id="rsvp-sheet" class="sheet"><div class="box"><h3>Konfirmasi Kehadiran <button data-close="rsvp-sheet">×</button></h3><form id="rsvp"><label class="fld" style="display:block"><span style="font-size:12.5px;color:#8696a0">Nama Anda</span><input name="nama" class="fld" style="margin:4px 0 0" required></label><label class="fld" style="display:block"><span style="font-size:12.5px;color:#8696a0">Kehadiran</span><select name="att" class="fld" style="margin:4px 0 0"><option>Hadir</option><option>Tidak Hadir</option></select></label><label class="fld" style="display:block"><span style="font-size:12.5px;color:#8696a0">Jumlah tamu</span><input name="pax" type="number" min="1" value="1" class="fld" style="margin:4px 0 0"></label><label class="fld" style="display:block"><span style="font-size:12.5px;color:#8696a0">Doa &amp; ucapan</span><textarea name="note" class="fld" style="margin:4px 0 0;min-height:70px"></textarea></label><button class="cta" type="submit" style="font-size:15px;padding:12px">Kirim via WhatsApp</button></form></div></div>
+</div><script>(${chatRT.toString()})(${cfg});<\/script></body></html>`;
+}
+
+function buildHTML(D){if(D.chat)return buildChatHTML(D);RD=D;const gate=D.sections.some(s=>s.els.some(e=>e.t==='trig'&&/buka undangan/i.test(e.label||'')));const mu=D.music&&D.music.ref&&IMG[D.music.ref];const mtag=mu?`<audio id="bgm" preload="auto"${D.music.loop!==false?' loop':''} src="${mu}"></audio><button type="button" id="bgmt" aria-label="Putar atau jeda musik">♪</button>`:'';const secs=D.sections.map(s=>secHTML(s,'view')).join('');
   const fonts=[D.fonts.fd,D.fonts.fs,D.fonts.fb];D.sections.forEach(s=>s.els.forEach(e=>{if(e.fam&&e.fam[0]!=='@')fonts.push(e.fam)}));
   const cfg=JSON.stringify({id:D.id,wa:D.data.wa,anim:true,mv:(D.music&&D.music.vol)||.6}).replace(/</g,'\\u003c');
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}${OPEN_CSS}${MUSIC_CSS}${G3D_CSS}${SA_CSS}${GK_CSS}${HX_CSS}${VID_CSS}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main>${mtag}<script>(${flameMount.toString()})(document.getElementById('inv'));<\/script><script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
+  return `<!doctype html><html lang="id"${gate?' class="gated"':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(D.name)}</title><meta property="og:title" content="${esc(D.name)}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${fontHref(fonts)}"><style>html,body{margin:0;background:#15120f}body{min-height:100vh}.inv{max-width:480px;margin:0 auto}.inv .sec{scroll-margin-top:0}${$('#invcss').textContent}${OPEN_CSS}${MUSIC_CSS}${G3D_CSS}${SA_CSS}${GK_CSS}${HX_CSS}${VID_CSS}html.gated,html.gated body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}html.gated body{position:fixed;inset:0;width:100%}.dg-foot{text-align:center;padding:28px 16px 36px;font:12px/1.5 system-ui,-apple-system,sans-serif;color:var(--c-text,inherit);opacity:.7;letter-spacing:.02em}.dg-foot b{color:#2a6fb0;font-weight:700}</style></head><body><main class="inv" id="inv" style="${cssVars(D)}">${secs}</main><footer class=\"dg-foot\">Dibuat dengan <b>DiGhital</b> CreativeHub</footer>${mtag}<script>(${flameMount.toString()})(document.getElementById('inv'));<\/script><script>(${RT.toString()})(document.getElementById('inv'),${cfg})<\/script></body></html>`}
 async function saveFile(name,html){
   try{const c=window.claude&&await window.claude.use('downloads');if(c){await c.save({filename:name,data:new Blob([html],{type:'text/html'})});toast('Berkas disimpan');return}}catch(e){}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Mengunduh…')}catch(e){toast('Unduhan gagal. Gunakan "Salin kode HTML".')}}
@@ -1398,9 +1481,10 @@ $('#home').addEventListener('click',async ev=>{const b=ev.target.closest('[data-
   if(d.open){const doc=await dbGet('d',d.open);if(doc)openDoc(doc)}
   else if(d.dup){const doc=await dbGet('d',d.dup);if(doc){doc.id='d'+uid();doc.name+=' (salinan)';doc.updated=Date.now();await dbPut('d',doc.id,doc);showHome()}}
   else if(d.del){if(b.dataset.sure){await dbDel('d',d.del);showHome()}else{b.dataset.sure=1;b.textContent='Yakin hapus?';setTimeout(()=>{b.dataset.sure='';b.textContent='Hapus'},3000)}}});
+function palBtns(vip){return PAL.map((p,i)=>({p,i})).filter(x=>!!x.p.vip===vip).map(({p,i})=>`<button class="pal${i?'':' on'}" data-i="${i}">${TOK.map(k=>`<i style="background:${p.c[k]}"></i>`).join('')}<b>${p.n}</b></button>`).join('')}
 function newDlg(){let pal=0,blank=false,mode=0;const t=new Date();t.setDate(t.getDate()+60);const iso=t.toISOString().slice(0,10);
   const m=modal(`<h3>Undangan baru</h3><p class="s">Data ini bisa diubah kapan saja di tab Data.</p><div class="two"><div class="fr"><label>Nama pria</label><input id="nP" value="Raka"></div><div class="fr"><label>Nama wanita</label><input id="nW" value="Anindya"></div></div><div class="two"><div class="fr"><label>Tanggal acara</label><input id="nD" type="date" value="${iso}"></div><div class="fr"><label>Tempat</label><input id="nT" placeholder="Gedung / lokasi"></div></div>
-  <div class="fr"><label>Mulai dari</label><div class="chips" id="nMode"><button type="button" class="chip on" data-m="0">Template lengkap</button><button type="button" class="chip" data-m="1">Canvas kosong</button><button type="button" class="chip" data-m="2">Dari video</button></div></div><div class="fr" id="nVidRow" hidden><label>Video undangan (maks 40 MB)</label><button type="button" class="btn g" id="nVidBtn" style="width:100%">🎞️ Pilih video dari penyimpanan</button><p class="s" id="nVidName" style="margin:6px 0 0"></p></div><div class="fr"><label>Tema warna</label><div class="pals" id="nPal">${PAL.map((p,i)=>`<button class="pal${i?'':' on'}" data-i="${i}">${TOK.map(k=>`<i style="background:${p.c[k]}"></i>`).join('')}<b>${p.n}</b></button>`).join('')}</div></div><p class="s" id="nNote">Dibuat dengan 8 canvas: Cover, Isi Mempelai, Waktu Acara, Lokasi, Kirim Hadiah, Reservasi, Ucapan, Penutup. Bisa ditambah/dihapus.</p>
+  <div class="fr"><label>Mulai dari</label><div class="chips" id="nMode"><button type="button" class="chip on" data-m="0">Template lengkap</button><button type="button" class="chip" data-m="1">Canvas kosong</button><button type="button" class="chip" data-m="2">Dari video</button></div></div><div class="fr" id="nVidRow" hidden><label>Video undangan (maks 40 MB)</label><button type="button" class="btn g" id="nVidBtn" style="width:100%">🎞️ Pilih video dari penyimpanan</button><p class="s" id="nVidName" style="margin:6px 0 0"></p></div><div class="fr"><label>Tema warna</label><div id="nPal"><p class="s" style="margin:0 0 6px">Tema reguler</p><div class="pals">${palBtns(false)}</div><p class="s" style="margin:12px 0 6px">✨ Undangan Custom VIP</p><div class="pals">${palBtns(true)}</div></div></div><p class="s" id="nNote">Dibuat dengan 8 canvas: Cover, Isi Mempelai, Waktu Acara, Lokasi, Kirim Hadiah, Reservasi, Ucapan, Penutup. Bisa ditambah/dihapus.</p>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn g" id="nX">Batal</button><button class="btn p" id="nOk">Buat undangan</button></div>`);
   $('#nPal',m).onclick=e=>{const b=e.target.closest('.pal');if(!b)return;pal=+b.dataset.i;$$('.pal',m).forEach(x=>x.classList.toggle('on',x===b))};
   $('#nMode',m).onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=+b.dataset.m;blank=mode===1;$$('[data-m]',m).forEach(x=>x.classList.toggle('on',x===b));
